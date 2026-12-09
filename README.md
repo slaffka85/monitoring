@@ -286,7 +286,40 @@ sum(count_over_time({project="abavava", service="api"} | json | event="ice_resta
 
 # ошибки API
 {project="abavava", service="api"} |= "ERROR"
+
+# video RTP bitrate из stats_sample
+{project="abavava", service="api"} | json | event="stats_sample"
+  | unwrap details_video_bitrate_in_bps
+
+# samples, где соединение connected, но входящее видео не декодируется
+{project="abavava", service="api"} | json | event="stats_sample"
+  | details_connection_state="connected"
+  | (details_video_bitrate_in_bps="0" or details_video_frames_decoded="0")
 ```
+
+### Диагностика остановки видео
+
+`stats_sample` теперь содержит отдельные поля для video RTP и состояния треков:
+`details_video_bitrate_in_bps`, `details_video_bitrate_out_bps`,
+`details_video_frames_received`, `details_video_frames_decoded`,
+`details_video_frames_dropped`, `details_video_frames_encoded`, keyframes и
+`details_remote_video_track_state`/`details_remote_video_track_muted`.
+
+Интерпретация:
+
+* `connection_state=connected`, `video_bitrate_in_bps=0` и неподвижный
+  `frames_received` — удалённые RTP-пакеты не приходят;
+* `frames_received` растёт, а `frames_decoded` нет — поток приходит, но браузер
+  не декодирует видео;
+* `remote_video_track_state=ended` или `muted=true` — остановился/заглушен
+  MediaStreamTrack, что указывает на проблему renegotiation или браузера;
+* bitrate и кадры продолжают расти, но экран чёрный — искать проблему привязки
+  MediaStream к `<video>` и воспроизведения.
+
+События пишутся в stdout API, забираются Alloy и сохраняются в Loki. Ретеншен
+Loki — 7 дней. На дашборде **Calls & Telemetry** для этого добавлены панели
+«Видео: RTP bitrate», «Видео: кадры RTP и декодирования», «Видео: состояние
+remote track» и «Видео: возможные зависания».
 
 ## Бизнес-метрики и abuse
 

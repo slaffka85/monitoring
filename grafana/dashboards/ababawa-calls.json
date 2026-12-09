@@ -654,12 +654,219 @@
         "type": "loki",
         "uid": "loki"
       },
+      "description": "Video RTP bitrate из stats_sample. Нулевой входящий bitrate при connected означает, что удалённое видео не доходит; audio bitrate сюда не входит.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bits per second",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": ["lastNotNull", "min", "max"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "avg by (peerRole) (avg_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | unwrap details_video_bitrate_in_bps [$__interval]))",
+          "legendFormat": "{{peerRole}} — входящий",
+          "queryType": "range",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "avg by (peerRole) (avg_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | unwrap details_video_bitrate_out_bps [$__interval]))",
+          "legendFormat": "{{peerRole}} — исходящий",
+          "queryType": "range",
+          "refId": "B"
+        }
+      ],
+      "title": "Видео: RTP bitrate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Кумулятивные счётчики кадров. Если framesReceived растёт, а framesDecoded перестал расти — поток приходит, но декодер не выдаёт кадры.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": ["lastNotNull"],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "max by (peerRole) (max_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | unwrap details_video_frames_received [$__interval]))",
+          "legendFormat": "{{peerRole}} — received",
+          "queryType": "range",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "max by (peerRole) (max_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | unwrap details_video_frames_decoded [$__interval]))",
+          "legendFormat": "{{peerRole}} — decoded",
+          "queryType": "range",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "max by (peerRole) (max_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | unwrap details_video_frames_dropped [$__interval]))",
+          "legendFormat": "{{peerRole}} — dropped",
+          "queryType": "range",
+          "refId": "C"
+        }
+      ],
+      "title": "Видео: кадры RTP и декодирования",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Состояния удалённого MediaStreamTrack. ended/muted рядом с нулевым bitrate помогают отделить проблему трека от потерь сети.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (state) (count_over_time({project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | label_format state={{.details_remote_video_track_state}} | state != \"\" [$__interval]))",
+          "legendFormat": "remote track: {{state}}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "Видео: состояние remote track",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Последние samples с признаками остановки входящего видео: соединение connected, но bitrate или framesDecoded равны нулю.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 29
+      },
+      "id": 14,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": true,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLines": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "{project=~\"$project\", service=\"api\"} | json | event=\"stats_sample\" | details_connection_state=\"connected\" | (details_video_bitrate_in_bps=\"0\" or details_video_frames_decoded=\"0\")",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "Видео: возможные зависания",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "description": "Структурированные события звонков (NDJSON) как есть: schemaVersion, event, callId, sessionId, restartAttempt, peerRole, browser, networkType, selectedCandidatePairId, statsIntervalMs, details. Чтобы разобрать один звонок, добавьте в Explore фильтр |= \"<callId>\".",
       "gridPos": {
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 37
       },
       "id": 9,
       "options": {
@@ -697,7 +904,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 47
       },
       "id": 10,
       "options": {
